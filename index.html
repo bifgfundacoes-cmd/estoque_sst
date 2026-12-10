@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Painel de Estoque EPI/EPC</title>
+<meta name="claude:search" content="Esboço de painel multi-telas de gestão de estoque de EPIs e EPCs com dados fictícios: visão geral, estoque e cobertura, consumo por obra, validade de CA, compras e fornecedores. Parecido com dashboard de almoxarifado ou suprimentos.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+--bg:#f4f5f7;--card:#fff;--tx:#1c2430;--mut:#6b7686;--bd:#e3e6eb;--pri:#0b5cab;--crit:#d92d20;--warn:#e8a200;--ok:#12a150;--critbg:#fdeceb;--warnbg:#fff6df;--okbg:#e5f6ec}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#11161d;--card:#1a212b;--tx:#e8ecf1;--mut:#929db0;--bd:#2a3340;--pri:#5aa9f0;--crit:#ff6b60;--warn:#f5c04a;--ok:#4cc784;--critbg:#3a1f1e;--warnbg:#3a3118;--okbg:#17301f}}
+:root[data-theme="dark"]{--bg:#11161d;--card:#1a212b;--tx:#e8ecf1;--mut:#929db0;--bd:#2a3340;--pri:#5aa9f0;--crit:#ff6b60;--warn:#f5c04a;--ok:#4cc784;--critbg:#3a1f1e;--warnbg:#3a3118;--okbg:#17301f}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:1200px;margin:0 auto;padding:20px 16px 40px}
+header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px}
+h1{font-size:20px;margin:0}.sub{color:var(--mut);font-size:12px}
+.tag{background:var(--card);border:1px solid var(--bd);border-radius:20px;padding:4px 12px;font-size:12px;color:var(--mut)}
+nav{display:flex;gap:4px;overflow-x:auto;border-bottom:1px solid var(--bd);margin-bottom:16px}
+nav button{background:none;border:0;border-bottom:3px solid transparent;color:var(--mut);padding:10px 14px;font:inherit;font-weight:600;cursor:pointer;white-space:nowrap}
+nav button.on{color:var(--pri);border-color:var(--pri)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin-bottom:12px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:16px}
+.k small{color:var(--mut);display:block}.k b{font-size:24px;display:block;margin:4px 0 2px}.k span{font-size:12px;color:var(--mut)}
+.k.c{border-left:4px solid var(--crit)}.k.w{border-left:4px solid var(--warn)}.k.p{border-left:4px solid var(--pri)}.k.o{border-left:4px solid var(--ok)}
+.grid{display:grid;grid-template-columns:1.6fr 1fr;gap:12px;margin-bottom:12px}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px}
+@media(max-width:860px){.grid,.g2{grid-template-columns:1fr}}
+h2{font-size:15px;margin:0 0 12px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.chip{border:1px solid var(--bd);background:transparent;color:var(--tx);border-radius:20px;padding:4px 12px;cursor:pointer;font:inherit;font-size:12px}
+.chip.on{background:var(--pri);border-color:var(--pri);color:#fff}
+.sc{overflow-x:auto}
+table{width:100%;border-collapse:collapse;min-width:520px}
+th{text-align:left;font-size:11px;text-transform:uppercase;color:var(--mut);padding:6px 8px;border-bottom:1px solid var(--bd)}
+td{padding:9px 8px;border-bottom:1px solid var(--bd);vertical-align:middle}
+.badge{display:inline-block;border-radius:6px;padding:2px 8px;font-size:11px;font-weight:600}
+.Crítico,.Vencido,.Alta{background:var(--critbg);color:var(--crit)}.Alerta,.Atenção{background:var(--warnbg);color:var(--warn)}.Ok,.Baixa{background:var(--okbg);color:var(--ok)}
+.bar{height:8px;background:var(--bd);border-radius:4px;position:relative;min-width:90px}
+.bar i{position:absolute;left:0;top:0;bottom:0;border-radius:4px}
+.bar u{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--tx);opacity:.6}
+.row{display:flex;justify-content:space-between;align-items:center;padding:9px 0;border-bottom:1px solid var(--bd);gap:8px}
+.row:last-child{border:0}.row small,td small{color:var(--mut);display:block}
+.hb{margin:10px 0}.hb div{display:flex;justify-content:space-between;font-size:12px;margin-bottom:3px}.hb .bar{display:block}
+.cols{display:flex;align-items:flex-end;gap:10px;height:150px;padding-top:8px}
+.cols div{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;font-size:11px;color:var(--mut)}
+.cols i{display:block;width:100%;max-width:44px;background:var(--pri);border-radius:4px 4px 0 0;margin:2px 0}
+.note{margin-top:16px;color:var(--mut);font-size:12px;text-align:center}
+.tab{display:none}.tab.on{display:block}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+ <div><h1>Gestão de EPIs / EPCs</h1><div class="sub">Almoxarifado central · dados fictícios para validação visual</div></div>
+ <span class="tag" id="dt"></span>
+</header>
+<nav id="nav"></nav>
+
+<div class="tab on" id="t0">
+ <section class="kpis" id="kpis"></section>
+ <div class="grid">
+  <section class="card"><h2>Itens para reposição</h2><div class="chips" id="chips"></div>
+   <div class="sc"><table><thead><tr><th>Item</th><th>Saldo / mín.</th><th>Nível</th><th>Status</th></tr></thead><tbody id="tb"></tbody></table></div></section>
+  <div style="display:grid;gap:12px;align-content:start">
+   <section class="card"><h2>Vencimento de CA</h2><div id="ca"></div></section>
+   <section class="card"><h2>Valor em estoque por categoria</h2><div id="val"></div></section>
+  </div>
+ </div>
+</div>
+
+<div class="tab" id="t1">
+ <section class="kpis" id="k1"></section>
+ <section class="card"><h2>Posição de estoque e cobertura</h2><div class="sc"><table><thead><tr><th>Item</th><th>Saldo</th><th>Mín.</th><th>Consumo/mês</th><th>Cobertura</th><th>Preço médio</th><th>Valor</th><th>Tamanhos</th></tr></thead><tbody id="tb1"></tbody></table></div></section>
+</div>
+
+<div class="tab" id="t2">
+ <section class="kpis" id="k2"></section>
+ <div class="g2">
+  <section class="card"><h2>Entregas por mês (unidades)</h2><div id="c2"></div></section>
+  <section class="card"><h2>Entregas por obra</h2><div id="o2"></div></section>
+ </div>
+ <div class="g2">
+  <section class="card"><h2>Itens mais consumidos (média mensal)</h2><div id="i2"></div></section>
+  <section class="card"><h2>Motivo da entrega</h2><div id="m2"></div><h2 style="margin-top:18px">Destino</h2><div id="d2"></div></section>
+ </div>
+</div>
+
+<div class="tab" id="t3">
+ <section class="kpis" id="k3"></section>
+ <section class="card"><h2>Controle de CA</h2><div class="sc"><table><thead><tr><th>Item / marca</th><th>CA</th><th>Validade</th><th>Prazo</th><th>Saldo em estoque</th><th>Situação</th></tr></thead><tbody id="tb3"></tbody></table></div></section>
+</div>
+
+<div class="tab" id="t4">
+ <section class="kpis" id="k4"></section>
+ <div class="g2">
+  <section class="card"><h2>Compras por mês (R$)</h2><div id="c4"></div></section>
+  <section class="card"><h2>Gasto por fornecedor (6 meses)</h2><div id="f4"></div></section>
+ </div>
+ <section class="card"><h2>Variação de preço unitário</h2><div class="sc"><table><thead><tr><th>Item</th><th>Preço médio</th><th>Última compra</th><th>Variação</th><th>Fornecedor</th></tr></thead><tbody id="tb4"></tbody></table></div></section>
+</div>
+
+<p class="note">Regra de criticidade (parametrizável): Crítico ≤ mínimo × 1,5 · Alerta ≤ mínimo × 2,0 · Ok acima disso.</p>
+</div>
+<script>
+var P={crit:1.5,alerta:2.0},$=function(i){return document.getElementById(i)};
+// nome,cat,saldo,min,preço médio,última compra,consumo/mês,tamanhos,fornecedor
+var D=[
+["Bota de segurança","EPI",18,40,92,99.5,34,"38:2 · 40:5 · 42:6 · 44:5","Segurança Total"],
+["Óculos de proteção","EPI",35,50,14,14.8,60,"N/A","EPI Brasil"],
+["Capacete","EPI",42,30,38,38,16,"N/A","Proteg Sul"],
+["Luva de vaqueta","EPI",95,60,12,12.6,55,"P:20 · M:45 · G:30","EPI Brasil"],
+["Protetor auricular","EPI",120,100,3.5,3.4,80,"N/A","Segurança Total"],
+["Cinto paraquedista","EPI",12,10,310,335,4,"M:5 · G:7","Brasil Safe"],
+["Máscara PFF2","EPI",210,100,4.2,4.2,120,"N/A","EPI Brasil"],
+["Cone de sinalização","EPC",28,20,45,47,5,"N/A","Proteg Sul"],
+["Fita zebrada (rolo)","EPC",22,10,16,15.5,8,"N/A","Brasil Safe"]];
+var CA=[["Bota","Marluvas","41.223","2026-11-30",0],["Capacete","3M","29.636","2026-12-28",2],["Luva vaqueta","Danny","15.012","2027-01-20",3],["Óculos","Kalipso","35.804","2027-03-02",1],["Protetor auricular","3M","5.745","2027-06-18",4],["Máscara PFF2","3M","38.504","2027-08-09",6],["Cinto paraquedista","Delta","38.911","2027-09-14",5]];
+var today=new Date(),M6=["Jul","Ago","Set","Out","Nov","Dez"];
+function st(r){return r[2]<=r[3]*P.crit?"Crítico":r[2]<=r[3]*P.alerta?"Alerta":"Ok"}
+function brl(v){return "R$ "+v.toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2})}
+function brk(v){return "R$ "+(v/1000).toFixed(1).replace(".",",")+" mil"}
+function badge(s,t){return '<span class="badge '+s+'">'+(t||s)+'</span>'}
+function kp(c,l,v,s){return '<div class="card k '+c+'"><small>'+l+'</small><b>'+v+'</b><span>'+s+'</span></div>'}
+function hb(a,f,col){var mx=Math.max.apply(null,a.map(function(x){return x[1]}));return a.map(function(x){return '<div class="hb"><div><span>'+x[0]+'</span><b>'+f(x[1])+'</b></div><div class="bar"><i style="width:'+x[1]/mx*100+'%;background:'+(col||"var(--pri)")+'"></i></div></div>'}).join("")}
+function cols(v,f){var mx=Math.max.apply(null,v);return '<div class="cols">'+v.map(function(x,i){return '<div>'+f(x)+'<i style="height:'+x/mx*100+'px"></i>'+M6[i]+'</div>'}).join("")+'</div>'}
+function dias(d){return Math.round((new Date(d+"T12:00")-today)/864e5)}
+function sit(d){return d<0?"Vencido":d<=60?"Atenção":"Ok"}
+function fd(d){return new Date(d+"T12:00").toLocaleDateString("pt-BR")}
+$("dt").textContent="Atualizado em "+today.toLocaleDateString("pt-BR");
+
+var n={Crítico:0,Alerta:0,Ok:0},tot=0,cat={};
+D.forEach(function(r){n[st(r)]++;var v=r[2]*r[4];tot+=v;cat[r[1]]=(cat[r[1]]||0)+v});
+var venc=CA.filter(function(c){return dias(c[3])<=60}).length;
+
+// nav
+var T=["Visão geral","Estoque e cobertura","Consumo","Controle de CA","Compras e fornecedores"];
+$("nav").innerHTML=T.map(function(t,i){return '<button class="'+(i?'':'on')+'" data-t="'+i+'">'+t+'</button>'}).join("");
+document.querySelectorAll("nav button").forEach(function(b){b.onclick=function(){
+ document.querySelectorAll("nav button").forEach(function(x){x.classList.toggle("on",x==b)});
+ document.querySelectorAll(".tab").forEach(function(x,i){x.classList.toggle("on",i==b.dataset.t)})}});
+
+// 0 visão geral
+$("kpis").innerHTML=kp("p","Valor em estoque",brl(tot),D.length+" itens cadastrados")+kp("c","Itens críticos",n.Crítico,"solicitar reposição")+kp("w","Itens em alerta",n.Alerta,"acompanhar")+kp("c","CAs vencidos ou a vencer (60d)",venc,"de "+CA.length+" monitorados");
+var f="Todos";
+function draw(){
+ var rows=D.filter(function(r){return f=="Todos"||st(r)==f}).sort(function(a,b){return a[2]/a[3]-b[2]/b[3]});
+ $("tb").innerHTML=rows.map(function(r){var s=st(r),p=Math.min(r[2]/(r[3]*3)*100,100),c=s=="Ok"?"var(--ok)":s=="Alerta"?"var(--warn)":"var(--crit)";
+  return '<tr><td>'+r[0]+'<small>'+r[1]+'</small></td><td>'+r[2]+' / '+r[3]+'</td><td><div class="bar"><i style="width:'+p+'%;background:'+c+'"></i><u style="left:33.3%"></u></div></td><td>'+badge(s)+'</td></tr>'}).join("");
+ $("chips").innerHTML=["Todos","Crítico","Alerta","Ok"].map(function(x){return '<button class="chip'+(x==f?' on':'')+'" data-f="'+x+'">'+x+'</button>'}).join("");
+ document.querySelectorAll(".chip").forEach(function(b){b.onclick=function(){f=b.dataset.f;draw()}});
+}
+draw();
+$("ca").innerHTML=CA.slice(0,5).map(function(c){var d=dias(c[3]);return '<div class="row"><div>'+c[0]+' '+c[1]+'<small>CA '+c[2]+' · '+fd(c[3])+'</small></div>'+badge(sit(d),d<0?"vencido":d+" dias")+'</div>'}).join("");
+$("val").innerHTML=hb(Object.keys(cat).map(function(k){return [k,cat[k]]}),brl);
+
+// 1 estoque
+var cob=function(r){return Math.round(r[2]/(r[6]/30))};
+$("k1").innerHTML=kp("p","Valor em estoque",brl(tot),"saldo × preço médio")+kp("w","Cobertura média",Math.round(D.reduce(function(a,r){return a+cob(r)},0)/D.length)+" dias","ao ritmo de consumo atual")+kp("c","Cobertura abaixo de 30 dias",D.filter(function(r){return cob(r)<30}).length,"itens")+kp("o","Maior valor parado",D.slice().sort(function(a,b){return b[2]*b[4]-a[2]*a[4]})[0][0],"item com mais capital em estoque");
+$("tb1").innerHTML=D.slice().sort(function(a,b){return cob(a)-cob(b)}).map(function(r){var c=cob(r);return '<tr><td>'+r[0]+'<small>'+r[1]+'</small></td><td>'+r[2]+'</td><td>'+r[3]+'</td><td>'+r[6]+'</td><td>'+badge(c<30?"Crítico":c<60?"Alerta":"Ok",c+" dias")+'</td><td>'+brl(r[4])+'</td><td>'+brl(r[2]*r[4])+'</td><td><small style="display:inline">'+r[7]+'</small></td></tr>'}).join("");
+
+// 2 consumo
+var ent=[210,185,240,198,260,172],obras=[["Torre Norte",412],["Residencial Alvorada",318],["Galpão Logístico",246],["Ponte Rio Verde",187],["Reforma Sede",102]];
+var sum=function(a){return a.reduce(function(x,y){return x+y},0)};
+$("k2").innerHTML=kp("p","Entregas (6 meses)",sum(ent)+" un.","média "+Math.round(sum(ent)/6)+"/mês")+kp("w","Obra com maior consumo",obras[0][0],obras[0][1]+" unidades")+kp("c","Perdas e extravios","14%","das entregas, acima da meta de 8%")+kp("o","Entregas sem colaborador","28%","enviadas direto à obra");
+$("c2").innerHTML=cols(ent,String);
+$("o2").innerHTML=hb(obras,String);
+$("i2").innerHTML=hb(D.slice().sort(function(a,b){return b[6]-a[6]}).slice(0,6).map(function(r){return [r[0],r[6]]}),String);
+$("m2").innerHTML=hb([["Substituição por desgaste",46],["Primeira entrega",34],["Perda / extravio",14],["Dano",6]],function(v){return v+"%"},"var(--warn)");
+$("d2").innerHTML=hb([["Colaborador identificado",72],["Obra (sem controle individual)",28]],function(v){return v+"%"},"var(--ok)");
+
+// 3 CA
+$("k3").innerHTML=kp("c","Vencidos",CA.filter(function(c){return dias(c[3])<0}).length,"retirar de uso e substituir")+kp("w","Vencem em 60 dias",CA.filter(function(c){var d=dias(c[3]);return d>=0&&d<=60}).length,"solicitar novo CA ou item")+kp("o","Vigentes",CA.filter(function(c){return dias(c[3])>60}).length,"sem pendência")+kp("p","Estoque com CA vencido",CA.filter(function(c){return dias(c[3])<0}).reduce(function(a,c){return a+D[c[4]][2]},0)+" un.","saldo que não pode ser entregue");
+$("tb3").innerHTML=CA.slice().sort(function(a,b){return dias(a[3])-dias(b[3])}).map(function(c){var d=dias(c[3]);return '<tr><td>'+c[0]+'<small>'+c[1]+'</small></td><td>'+c[2]+'</td><td>'+fd(c[3])+'</td><td>'+(d<0?"há "+(-d)+" dias":d+" dias")+'</td><td>'+D[c[4]][2]+'</td><td>'+badge(sit(d))+'</td></tr>'}).join("");
+
+// 4 compras
+var cm=[8200,12400,9800,15600,11300,14900],forn={},nf=0;
+D.forEach(function(r){forn[r[8]]=(forn[r[8]]||0)+r[6]*6*r[4]});
+var fl=Object.keys(forn).map(function(k){return [k,forn[k]]}).sort(function(a,b){return b[1]-a[1]});
+$("k4").innerHTML=kp("p","Total comprado (6 meses)",brl(sum(cm)),"média "+brk(sum(cm)/6)+"/mês")+kp("o","Maior fornecedor",fl[0][0],Math.round(fl[0][1]/sum(fl.map(function(x){return x[1]}))*100)+"% do gasto")+kp("w","Itens com alta de preço",D.filter(function(r){return r[5]>r[4]*1.03}).length,"última compra 3% acima da média")+kp("p","Notas fiscais lançadas","47","no período");
+$("c4").innerHTML=cols(cm,brk);
+$("f4").innerHTML=hb(fl,brl);
+$("tb4").innerHTML=D.map(function(r){var v=(r[5]/r[4]-1)*100;return [r,v]}).sort(function(a,b){return b[1]-a[1]}).map(function(x){var r=x[0],v=x[1];return '<tr><td>'+r[0]+'</td><td>'+brl(r[4])+'</td><td>'+brl(r[5])+'</td><td>'+badge(v>3?"Alta":v<-3?"Baixa":"Ok",(v>0?"+":"")+v.toFixed(1).replace(".",",")+"%")+'</td><td>'+r[8]+'</td></tr>'}).join("");
+</script>
+</body>
+</html>
