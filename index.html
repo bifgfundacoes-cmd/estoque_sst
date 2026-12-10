@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <title>Painel de Estoque EPI/EPC</title>
 <meta name="claude:search" content="Esboço de painel multi-telas de gestão de estoque de EPIs e EPCs com dados fictícios: visão geral, estoque e cobertura, consumo por obra, validade de CA, compras e fornecedores. Parecido com dashboard de almoxarifado ou suprimentos.">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>
 :root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
@@ -47,6 +49,14 @@ td{padding:9px 8px;border-bottom:1px solid var(--bd);vertical-align:middle}
 .cols div{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;font-size:11px;color:var(--mut)}
 .cols i{display:block;width:100%;max-width:44px;background:var(--pri);border-radius:4px 4px 0 0;margin:2px 0}
 .note{margin-top:16px;color:var(--mut);font-size:12px;text-align:center}
+.btn{background:var(--pri);color:#fff;border:0;border-radius:8px;padding:8px 14px;font:inherit;font-weight:600;cursor:pointer}
+.btn.g{background:transparent;color:var(--tx);border:1px solid var(--bd)}
+#modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:50;align-items:center;justify-content:center;padding:16px}
+.mb{background:var(--card);border:1px solid var(--bd);border-radius:14px;max-width:560px;width:100%;max-height:90vh;overflow:auto;padding:20px}
+.mb h3{margin:14px 0 6px;font-size:13px;color:var(--mut);text-transform:uppercase}
+.mb label{display:flex;gap:8px;align-items:center;padding:3px 0}
+.mb select,.mb input[type=date]{font:inherit;color:var(--tx);background:var(--bg);border:1px solid var(--bd);border-radius:8px;padding:6px 8px}
+.ol{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
 .tab{display:none}.tab.on{display:block}
 </style>
 </head>
@@ -54,14 +64,14 @@ td{padding:9px 8px;border-bottom:1px solid var(--bd);vertical-align:middle}
 <div class="wrap">
 <header>
  <div><h1>Gestão de EPIs / EPCs</h1><div class="sub">Almoxarifado central · dados fictícios para validação visual</div></div>
- <span class="tag" id="dt"></span>
+ <div style="display:flex;gap:8px;align-items:center"><button class="btn" id="btnrel">Gerar relatório PDF</button><span class="tag" id="dt"></span></div>
 </header>
 <nav id="nav"></nav>
 
 <div class="tab on" id="t0">
  <section class="kpis" id="kpis"></section>
  <div class="grid">
-  <section class="card"><h2>Itens para reposição</h2><div class="chips" id="chips"></div>
+  <section class="card"><h2>Itens para reposição (por item e tamanho)</h2><div class="chips" id="chips"></div>
    <div class="sc"><table><thead><tr><th>Item</th><th>Saldo / mín.</th><th>Nível</th><th>Status</th></tr></thead><tbody id="tb"></tbody></table></div></section>
   <div style="display:grid;gap:12px;align-content:start">
    <section class="card"><h2>Vencimento de CA</h2><div id="ca"></div></section>
@@ -72,7 +82,7 @@ td{padding:9px 8px;border-bottom:1px solid var(--bd);vertical-align:middle}
 
 <div class="tab" id="t1">
  <section class="kpis" id="k1"></section>
- <section class="card"><h2>Posição de estoque e cobertura</h2><div class="sc"><table><thead><tr><th>Item</th><th>Saldo</th><th>Mín.</th><th>Consumo/mês</th><th>Cobertura</th><th>Preço médio</th><th>Valor</th><th>Tamanhos</th></tr></thead><tbody id="tb1"></tbody></table></div></section>
+ <section class="card"><h2>Posição de estoque e cobertura por tamanho</h2><div class="sc"><table><thead><tr><th>Item</th><th>Saldo</th><th>Mín.</th><th>Consumo/mês</th><th>Cobertura</th><th>Preço médio</th><th>Valor</th><th>Tamanho</th></tr></thead><tbody id="tb1"></tbody></table></div></section>
 </div>
 
 <div class="tab" id="t2">
@@ -101,22 +111,35 @@ td{padding:9px 8px;border-bottom:1px solid var(--bd);vertical-align:middle}
  <section class="card"><h2>Variação de preço unitário</h2><div class="sc"><table><thead><tr><th>Item</th><th>Preço médio</th><th>Última compra</th><th>Variação</th><th>Fornecedor</th></tr></thead><tbody id="tb4"></tbody></table></div></section>
 </div>
 
-<p class="note">Regra de criticidade (parametrizável): Crítico ≤ mínimo × 1,5 · Alerta ≤ mínimo × 2,0 · Ok acima disso.</p>
+<p class="note">Regra de criticidade (parametrizável): Crítico ≤ mínimo × 1,5 · Alerta ≤ mínimo × 2,0 · Ok acima disso. Calculado por item e tamanho.</p>
 </div>
+<div id="modal"><div class="mb"><h2>Gerar relatório em PDF</h2>
+<h3>Itens</h3><label><input type="checkbox" id="all"> <b>Selecionar todos</b></label><div class="ol" id="il"></div>
+<h3>O que incluir</h3><div id="sl"><label><input type="checkbox" value="e" checked> Posição de estoque por tamanho (saldo, mínimo, status)</label><label><input type="checkbox" value="c" checked> Compras do período</label><label><input type="checkbox" value="s" checked> Saídas do período</label><label><input type="checkbox" value="a" checked> Validade do CA</label></div>
+<h3>Período</h3><select id="rp"><option value="a">Último ano</option><option value="s">Último semestre</option><option value="t" selected>Último trimestre</option><option value="m">Último mês</option><option value="c">Personalizado</option></select>
+<span id="cu" style="display:none"> <input type="date" id="ra"> até <input type="date" id="rb"></span>
+<div class="sub" id="rmsg" style="margin-top:10px;min-height:18px"></div>
+<div style="display:flex;justify-content:flex-end;gap:8px;margin-top:8px"><button class="btn g" id="rx">Cancelar</button><button class="btn" id="rg">Gerar PDF</button></div></div></div>
 <script>
 var P={crit:1.5,alerta:2.0},$=function(i){return document.getElementById(i)};
-// nome,cat,saldo,min,preço médio,última compra,consumo/mês,tamanhos,fornecedor
-var D=[
-["Bota de segurança","EPI",18,40,92,99.5,34,"38:2 · 40:5 · 42:6 · 44:5","Segurança Total"],
-["Óculos de proteção","EPI",35,50,14,14.8,60,"N/A","EPI Brasil"],
-["Capacete","EPI",42,30,38,38,16,"N/A","Proteg Sul"],
-["Luva de vaqueta","EPI",95,60,12,12.6,55,"P:20 · M:45 · G:30","EPI Brasil"],
-["Protetor auricular","EPI",120,100,3.5,3.4,80,"N/A","Segurança Total"],
-["Cinto paraquedista","EPI",12,10,310,335,4,"M:5 · G:7","Brasil Safe"],
-["Máscara PFF2","EPI",210,100,4.2,4.2,120,"N/A","EPI Brasil"],
-["Cone de sinalização","EPC",28,20,45,47,5,"N/A","Proteg Sul"],
-["Fita zebrada (rolo)","EPC",22,10,16,15.5,8,"N/A","Brasil Safe"]];
-var CA=[["Bota","Marluvas","41.223","2026-11-30",0],["Capacete","3M","29.636","2026-12-28",2],["Luva vaqueta","Danny","15.012","2027-01-20",3],["Óculos","Kalipso","35.804","2027-03-02",1],["Protetor auricular","3M","5.745","2027-06-18",4],["Máscara PFF2","3M","38.504","2027-08-09",6],["Cinto paraquedista","Delta","38.911","2027-09-14",5]];
+// item,cat,preço médio,última compra,consumo/mês,fornecedor,[tamanho,saldo,mínimo,peso]
+var B=[
+["Bota de segurança","EPI",92,99.5,34,"Segurança Total",[["38",8,5,.05],["39",10,8,.1],["40",6,12,.25],["41",15,12,.25],["42",26,10,.2],["43",11,7,.1],["44",12,4,.05]]],
+["Óculos de proteção","EPI",14,14.8,60,"EPI Brasil",[["N/A",35,50,1]]],
+["Capacete","EPI",38,38,16,"Proteg Sul",[["N/A",42,30,1]]],
+["Luva de vaqueta","EPI",12,12.6,55,"EPI Brasil",[["P",22,10,.2],["M",45,30,.5],["G",28,20,.3]]],
+["Protetor auricular","EPI",3.5,3.4,80,"Segurança Total",[["N/A",120,100,1]]],
+["Cinto paraquedista","EPI",310,335,4,"Brasil Safe",[["N/A",12,10,1]]],
+["Máscara PFF2","EPI",4.2,4.2,120,"EPI Brasil",[["N/A",210,100,1]]],
+["Cone de sinalização","EPC",45,47,5,"Proteg Sul",[["N/A",28,20,1]]],
+["Fita zebrada (rolo)","EPC",16,15.5,8,"Brasil Safe",[["N/A",22,10,1]]]];
+// linhas por item+tamanho: nome,cat,saldo,mín,preço,última,consumo,tamanho,fornecedor,item-base
+var D=[],BB=[];
+B.forEach(function(b){var sa=0,mi=0;b[6].forEach(function(z){sa+=z[1];mi+=z[2];
+ D.push([b[0]+(z[0]=="N/A"?"":" "+z[0]),b[1],z[1],z[2],b[2],b[3],+(b[4]*z[3]).toFixed(1),z[0],b[5],b[0]])});
+ BB.push([b[0],b[1],sa,mi,b[2],b[3],b[4],"",b[5]])});
+function sb(n){return D.filter(function(r){return r[9]==n}).reduce(function(a,r){return a+r[2]},0)}
+var CA=[["Bota","Marluvas","41.223","2026-11-30","Bota de segurança"],["Capacete","3M","29.636","2026-12-28","Capacete"],["Luva vaqueta","Danny","15.012","2027-01-20","Luva de vaqueta"],["Óculos","Kalipso","35.804","2027-03-02","Óculos de proteção"],["Protetor auricular","3M","5.745","2027-06-18","Protetor auricular"],["Máscara PFF2","3M","38.504","2027-08-09","Máscara PFF2"],["Cinto paraquedista","Delta","38.911","2027-09-14","Cinto paraquedista"]];
 var today=new Date(),M6=["Jul","Ago","Set","Out","Nov","Dez"];
 function st(r){return r[2]<=r[3]*P.crit?"Crítico":r[2]<=r[3]*P.alerta?"Alerta":"Ok"}
 function brl(v){return "R$ "+v.toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2})}
@@ -142,7 +165,7 @@ document.querySelectorAll("nav button").forEach(function(b){b.onclick=function()
  document.querySelectorAll(".tab").forEach(function(x,i){x.classList.toggle("on",i==b.dataset.t)})}});
 
 // 0 visão geral
-$("kpis").innerHTML=kp("p","Valor em estoque",brl(tot),D.length+" itens cadastrados")+kp("c","Itens críticos",n.Crítico,"solicitar reposição")+kp("w","Itens em alerta",n.Alerta,"acompanhar")+kp("c","CAs vencidos ou a vencer (60d)",venc,"de "+CA.length+" monitorados");
+$("kpis").innerHTML=kp("p","Valor em estoque",brl(tot),BB.length+" itens · "+D.length+" combinações item/tamanho")+kp("c","Itens críticos",n.Crítico,"solicitar reposição")+kp("w","Itens em alerta",n.Alerta,"acompanhar")+kp("c","CAs vencidos ou a vencer (60d)",venc,"de "+CA.length+" monitorados");
 var f="Todos";
 function draw(){
  var rows=D.filter(function(r){return f=="Todos"||st(r)==f}).sort(function(a,b){return a[2]/a[3]-b[2]/b[3]});
@@ -166,22 +189,91 @@ var sum=function(a){return a.reduce(function(x,y){return x+y},0)};
 $("k2").innerHTML=kp("p","Entregas (6 meses)",sum(ent)+" un.","média "+Math.round(sum(ent)/6)+"/mês")+kp("w","Obra com maior consumo",obras[0][0],obras[0][1]+" unidades")+kp("c","Perdas e extravios","14%","das entregas, acima da meta de 8%")+kp("o","Entregas sem colaborador","28%","enviadas direto à obra");
 $("c2").innerHTML=cols(ent,String);
 $("o2").innerHTML=hb(obras,String);
-$("i2").innerHTML=hb(D.slice().sort(function(a,b){return b[6]-a[6]}).slice(0,6).map(function(r){return [r[0],r[6]]}),String);
+$("i2").innerHTML=hb(BB.slice().sort(function(a,b){return b[6]-a[6]}).slice(0,6).map(function(r){return [r[0],r[6]]}),String);
 $("m2").innerHTML=hb([["Substituição por desgaste",46],["Primeira entrega",34],["Perda / extravio",14],["Dano",6]],function(v){return v+"%"},"var(--warn)");
 $("d2").innerHTML=hb([["Colaborador identificado",72],["Obra (sem controle individual)",28]],function(v){return v+"%"},"var(--ok)");
 
 // 3 CA
-$("k3").innerHTML=kp("c","Vencidos",CA.filter(function(c){return dias(c[3])<0}).length,"retirar de uso e substituir")+kp("w","Vencem em 60 dias",CA.filter(function(c){var d=dias(c[3]);return d>=0&&d<=60}).length,"solicitar novo CA ou item")+kp("o","Vigentes",CA.filter(function(c){return dias(c[3])>60}).length,"sem pendência")+kp("p","Estoque com CA vencido",CA.filter(function(c){return dias(c[3])<0}).reduce(function(a,c){return a+D[c[4]][2]},0)+" un.","saldo que não pode ser entregue");
-$("tb3").innerHTML=CA.slice().sort(function(a,b){return dias(a[3])-dias(b[3])}).map(function(c){var d=dias(c[3]);return '<tr><td>'+c[0]+'<small>'+c[1]+'</small></td><td>'+c[2]+'</td><td>'+fd(c[3])+'</td><td>'+(d<0?"há "+(-d)+" dias":d+" dias")+'</td><td>'+D[c[4]][2]+'</td><td>'+badge(sit(d))+'</td></tr>'}).join("");
+$("k3").innerHTML=kp("c","Vencidos",CA.filter(function(c){return dias(c[3])<0}).length,"retirar de uso e substituir")+kp("w","Vencem em 60 dias",CA.filter(function(c){var d=dias(c[3]);return d>=0&&d<=60}).length,"solicitar novo CA ou item")+kp("o","Vigentes",CA.filter(function(c){return dias(c[3])>60}).length,"sem pendência")+kp("p","Estoque com CA vencido",CA.filter(function(c){return dias(c[3])<0}).reduce(function(a,c){return a+sb(c[4])},0)+" un.","saldo que não pode ser entregue");
+$("tb3").innerHTML=CA.slice().sort(function(a,b){return dias(a[3])-dias(b[3])}).map(function(c){var d=dias(c[3]);return '<tr><td>'+c[0]+'<small>'+c[1]+'</small></td><td>'+c[2]+'</td><td>'+fd(c[3])+'</td><td>'+(d<0?"há "+(-d)+" dias":d+" dias")+'</td><td>'+sb(c[4])+'</td><td>'+badge(sit(d))+'</td></tr>'}).join("");
 
 // 4 compras
 var cm=[8200,12400,9800,15600,11300,14900],forn={},nf=0;
 D.forEach(function(r){forn[r[8]]=(forn[r[8]]||0)+r[6]*6*r[4]});
 var fl=Object.keys(forn).map(function(k){return [k,forn[k]]}).sort(function(a,b){return b[1]-a[1]});
-$("k4").innerHTML=kp("p","Total comprado (6 meses)",brl(sum(cm)),"média "+brk(sum(cm)/6)+"/mês")+kp("o","Maior fornecedor",fl[0][0],Math.round(fl[0][1]/sum(fl.map(function(x){return x[1]}))*100)+"% do gasto")+kp("w","Itens com alta de preço",D.filter(function(r){return r[5]>r[4]*1.03}).length,"última compra 3% acima da média")+kp("p","Notas fiscais lançadas","47","no período");
+$("k4").innerHTML=kp("p","Total comprado (6 meses)",brl(sum(cm)),"média "+brk(sum(cm)/6)+"/mês")+kp("o","Maior fornecedor",fl[0][0],Math.round(fl[0][1]/sum(fl.map(function(x){return x[1]}))*100)+"% do gasto")+kp("w","Itens com alta de preço",BB.filter(function(r){return r[5]>r[4]*1.03}).length,"última compra 3% acima da média")+kp("p","Notas fiscais lançadas","47","no período");
 $("c4").innerHTML=cols(cm,brk);
 $("f4").innerHTML=hb(fl,brl);
-$("tb4").innerHTML=D.map(function(r){var v=(r[5]/r[4]-1)*100;return [r,v]}).sort(function(a,b){return b[1]-a[1]}).map(function(x){var r=x[0],v=x[1];return '<tr><td>'+r[0]+'</td><td>'+brl(r[4])+'</td><td>'+brl(r[5])+'</td><td>'+badge(v>3?"Alta":v<-3?"Baixa":"Ok",(v>0?"+":"")+v.toFixed(1).replace(".",",")+"%")+'</td><td>'+r[8]+'</td></tr>'}).join("");
+$("tb4").innerHTML=BB.map(function(r){var v=(r[5]/r[4]-1)*100;return [r,v]}).sort(function(a,b){return b[1]-a[1]}).map(function(x){var r=x[0],v=x[1];return '<tr><td>'+r[0]+'</td><td>'+brl(r[4])+'</td><td>'+brl(r[5])+'</td><td>'+badge(v>3?"Alta":v<-3?"Baixa":"Ok",(v>0?"+":"")+v.toFixed(1).replace(".",",")+"%")+'</td><td>'+r[8]+'</td></tr>'}).join("");
+
+// ===== Relatório PDF =====
+var s7=7,rnd=function(){s7=s7*16807%2147483647;return s7/2147483647},TX=[];
+D.forEach(function(r){for(var m=0;m<12;m++){
+ TX.push({d:new Date(2026,m,Math.min(5+Math.floor(rnd()*20),m==11?10:28)),t:"S",i:r[9],z:r[7],q:Math.max(1,Math.round(r[6]*(.75+.5*rnd())))});
+ if(m%2==0)TX.push({d:new Date(2026,m,3+Math.floor(rnd()*8)),t:"C",i:r[9],z:r[7],q:Math.max(2,Math.round(r[6]*2*(.8+.4*rnd()))),p:r[4]*(.92+.08*m/11),f:r[8],nf:"NF "+(1200+TX.length)})}});
+var $=function(i){return document.getElementById(i)};
+$("il").innerHTML=BB.map(function(b){return '<label><input type="checkbox" value="'+b[0]+'"> '+b[0]+'</label>'}).join("");
+$("all").onchange=function(){document.querySelectorAll("#il input").forEach(function(x){x.checked=$("all").checked})};
+$("btnrel").onclick=function(){$("modal").style.display="flex"};
+$("rx").onclick=function(){$("modal").style.display="none"};
+var t0=new Date(),t1=new Date();t1.setDate(t1.getDate()-30);
+$("rb").value=t0.toISOString().slice(0,10);$("ra").value=t1.toISOString().slice(0,10);
+$("rp").onchange=function(){$("cu").style.display=$("rp").value=="c"?"inline":"none"};
+function per(){var v=$("rp").value,b=new Date(),a=new Date();b.setHours(23,59,59);
+ if(v=="c"){a=new Date($("ra").value+"T00:00");b=new Date($("rb").value+"T23:59:59")}
+ else{a.setMonth(a.getMonth()-{a:12,s:6,t:3,m:1}[v]);a.setHours(0,0,0,0)}
+ return [a,b]}
+$("rg").onclick=function(){
+ var its=[].map.call(document.querySelectorAll("#il input:checked"),function(x){return x.value}),
+     ss=[].map.call(document.querySelectorAll("#sl input:checked"),function(x){return x.value}),pr=per(),a=pr[0],b=pr[1],m=$("rmsg");
+ if(!its.length||!ss.length){m.textContent="Selecione ao menos um item e um conteúdo.";return}
+ if(isNaN(a)||isNaN(b)||a>b){m.textContent="Período inválido.";return}
+ m.textContent="Gerando...";
+ var doc=new window.jspdf.jsPDF({unit:"mm",format:"a4"}),dd=function(x){return x.toLocaleDateString("pt-BR")},
+  nm=function(v){return v.toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2})},
+  sum=function(x,f){return x.reduce(function(s,y){return s+f(y)},0)},
+  tx=function(it,t){return TX.filter(function(x){return x.i==it&&x.t==t&&x.d>=a&&x.d<=b})},
+  cor=function(ix){return function(d){if(d.section=="body"&&d.column.index==ix){var v=d.cell.raw;d.cell.styles.fontStyle="bold";d.cell.styles.textColor=v=="Ok"?[18,161,80]:v=="Alerta"?[190,130,0]:[217,45,32]}}},
+  pior=function(rs){var o=["Crítico","Alerta","Ok"],e=rs.map(st);return o.filter(function(x){return e.indexOf(x)>=0})[0]},y;
+ doc.setFillColor(11,92,171);doc.rect(0,0,210,24,"F");doc.setTextColor(255);doc.setFontSize(16);doc.text("Relatório de Estoque - EPI/EPC",14,11);
+ doc.setFontSize(9);doc.text("Período: "+dd(a)+" a "+dd(b)+"   |   Gerado em "+dd(new Date())+"   |   "+its.length+" item(ns)",14,18);doc.setTextColor(0);
+ doc.setFontSize(12);doc.text("Resumo dos itens selecionados",14,33);
+ doc.autoTable({startY:36,theme:"grid",headStyles:{fillColor:[31,78,121]},styles:{fontSize:8.5},
+  head:[["Item","Compras (un.)","Compras (R$)","Saídas (un.)","Saldo atual","Valor em estoque (R$)","Pior status"]],
+  body:its.map(function(it){var rs=D.filter(function(r){return r[9]==it}),c=tx(it,"C");return [it,sum(c,function(x){return x.q}),nm(sum(c,function(x){return x.q*x.p})),sum(tx(it,"S"),function(x){return x.q}),sum(rs,function(r){return r[2]}),nm(sum(rs,function(r){return r[2]*r[4]})),pior(rs)]}),
+  didParseCell:cor(6)});
+ y=doc.lastAutoTable.finalY+10;
+ its.forEach(function(it){
+  var rs=D.filter(function(r){return r[9]==it}),ca=CA.filter(function(c){return c[4]==it})[0];
+  if(y>235){doc.addPage();y=18}
+  doc.setFontSize(13);doc.setFont(undefined,"bold");doc.text(it,14,y);doc.setFont(undefined,"normal");doc.setFontSize(9);y+=5;
+  if(ss.indexOf("a")>=0){var d=ca?dias(ca[3]):0;doc.text(ca?"CA "+ca[2]+" ("+ca[1]+") - validade "+fd(ca[3])+" - "+sit(d).replace("Atenção","Vence em breve"):"CA não cadastrado",14,y);y+=4}
+  if(ss.indexOf("e")>=0){var C=tx(it,"C"),S=tx(it,"S");
+   doc.autoTable({startY:y,theme:"striped",headStyles:{fillColor:[11,92,171]},styles:{fontSize:8.5},
+    head:[["Tamanho","Compras (un.)","Saídas (un.)","Saldo atual","Mínimo","Status","Cobertura (dias)","Valor (R$)"]],
+    body:rs.map(function(r){return [r[7],sum(C.filter(function(x){return x.z==r[7]}),function(x){return x.q}),sum(S.filter(function(x){return x.z==r[7]}),function(x){return x.q}),r[2],r[3],st(r),cob(r),nm(r[2]*r[4])]}),
+    foot:[["Total",sum(C,function(x){return x.q}),sum(S,function(x){return x.q}),sum(rs,function(r){return r[2]}),sum(rs,function(r){return r[3]}),"","",nm(sum(rs,function(r){return r[2]*r[4]}))]],
+    footStyles:{fillColor:[230,233,238],textColor:0},didParseCell:cor(5)});y=doc.lastAutoTable.finalY+6}
+  if(ss.indexOf("c")>=0){var C2=tx(it,"C").sort(function(p,q){return p.d-q.d});
+   doc.setFontSize(9);doc.text("Compras no período",14,y);
+   doc.autoTable({startY:y+2,theme:"plain",styles:{fontSize:8},headStyles:{fillColor:[225,230,236],textColor:0},
+    head:[["Data","Nota fiscal","Tam.","Qtd.","Preço un. (R$)","Total (R$)","Fornecedor"]],
+    body:C2.length?C2.map(function(x){return [dd(x.d),x.nf,x.z,x.q,nm(x.p),nm(x.q*x.p),x.f]}):[["Sem compras no período","","","","","",""]]});y=doc.lastAutoTable.finalY+6}
+  if(ss.indexOf("s")>=0){var mo={},S2=tx(it,"S");
+   S2.forEach(function(x){var k=x.d.getFullYear()*100+x.d.getMonth();(mo[k]=mo[k]||{d:x.d,q:0,z:{}});mo[k].q+=x.q;mo[k].z[x.z]=(mo[k].z[x.z]||0)+x.q});
+   doc.setFontSize(9);if(y>250){doc.addPage();y=18}doc.text("Saídas por mês",14,y);
+   doc.autoTable({startY:y+2,theme:"plain",styles:{fontSize:8},headStyles:{fillColor:[225,230,236],textColor:0},
+    head:[["Mês","Saídas (un.)","Tamanho mais saído"]],
+    body:Object.keys(mo).sort().map(function(k){var o=mo[k],t=Object.keys(o.z).sort(function(p,q){return o.z[q]-o.z[p]})[0];return [o.d.toLocaleDateString("pt-BR",{month:"long",year:"numeric"}),o.q,t=="N/A"?"-":t+" ("+o.z[t]+" un.)"]})});y=doc.lastAutoTable.finalY+10}
+  else y+=4;
+ });
+ var n=doc.getNumberOfPages();for(var p=1;p<=n;p++){doc.setPage(p);doc.setFontSize(8);doc.setTextColor(120);doc.text("Página "+p+" de "+n,105,290,{align:"center"})}
+ var nome="relatorio-estoque-"+new Date().toISOString().slice(0,10)+".pdf";
+ (async function(){try{var dl=typeof claude!="undefined"?await claude.use("downloads"):null;
+  if(dl)await dl.save({filename:nome,data:doc.output("blob")});else doc.save(nome);
+  m.textContent="Relatório gerado.";setTimeout(function(){$("modal").style.display="none";m.textContent=""},900)}
+ catch(e){m.textContent="Não foi possível salvar o arquivo ("+(e&&e.code||"erro")+")."}})();
+};
 </script>
 </body>
 </html>
